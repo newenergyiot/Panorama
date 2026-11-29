@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -5,11 +6,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Central NewEnergy</title>
 
-  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+  <!-- Mesma versão do Firebase utilizada no index.html -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
 
   <style>
     .campo {
@@ -44,7 +45,7 @@
     <div class="flex flex-wrap items-center gap-3">
 
       <span id="status" class="text-sm text-slate-500">
-        ● Conectando...
+        ● Verificando autenticação...
       </span>
 
       <button onclick="solicitarPermissaoPush()" id="btnPush"
@@ -145,10 +146,20 @@
         </div>
 
         <label class="text-xs font-bold text-slate-500">
-          E-mail para alertas
+          E-mails para alertas
         </label>
 
-        <input id="emailAlerta" type="email" placeholder="tecnico@empresa.com" class="campo">
+        <input
+          id="emailAlerta"
+          type="text"
+          placeholder="tecnico@empresa.com; gerente@empresa.com"
+          class="campo"
+        >
+
+        <p class="text-xs text-slate-400">
+          Informe um ou mais e-mails separados por ponto e vírgula (;).
+          O ESP32 utilizará essa lista para enviar os alertas.
+        </p>
 
       </div>
 
@@ -251,13 +262,6 @@
 <script>
 
 /* =====================================================
-   CONFIGURAÇÃO EMAILJS
-===================================================== */
-
-emailjs.init("kD4PCi1Nc4Tw0GD1e");
-
-
-/* =====================================================
    CONFIGURAÇÃO FIREBASE
 ===================================================== */
 
@@ -286,19 +290,15 @@ const db = firebase.database();
 let editando = false;
 let listeners = {};
 let cliquesLogoCount = 0;
-
 let modoAdminAtivo = false;
+let autenticado = false;
+let carregamentoIniciado = false;
 
 const dadosSensores = {};
 const alertasEmMemoria = {};
-
-// NOVO: armazena o último contato de cada ESP32
 const ultimoContatoSensor = {};
 
-// NOVO: tempo máximo sem comunicação
 const TEMPO_LIMITE_OFFLINE = 70;
-
-// NOVO: intervalo de verificação da Central
 const INTERVALO_VERIFICACAO_ONLINE = 1000;
 
 
@@ -316,16 +316,53 @@ function escapeHtml(valor) {
 }
 
 function normalizarRota(rota) {
-  return String(rota || "").trim().replace(/^\/+/, "").replace(/\.json$/, "");
+  return String(rota || "")
+    .trim()
+    .replace(/^\/+/, "")
+    .replace(/\.json$/, "");
 }
 
 function formatarIdSensor(valor) {
-  const texto = String(valor || "").trim().toUpperCase().replace(/\s+/g, "_");
+  const texto = String(valor || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "_");
+
   const resultado = texto.match(/^SENSOR_(\d{1,2})$/);
 
   return resultado
     ? `SENSOR_${resultado[1].padStart(2, "0")}`
     : texto;
+}
+
+
+/* =====================================================
+   NORMALIZAÇÃO DOS E-MAILS
+===================================================== */
+
+function normalizarEmails(valor) {
+
+  return String(valor || "")
+    .split(";")
+    .map(email => email.trim().toLowerCase())
+    .filter(email => email !== "")
+    .filter((email, indice, lista) => lista.indexOf(email) === indice)
+    .join(";");
+
+}
+
+function validarEmails(valor) {
+
+  const emails = normalizarEmails(valor);
+
+  if (!emails) return true;
+
+  const lista = emails.split(";");
+
+  const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  return lista.every(email => regex.test(email));
+
 }
 
 
@@ -343,6 +380,7 @@ function atualizarVisibilidadeAdmin() {
     "hidden",
     !modoAdminAtivo
   );
+
 }
 
 
@@ -354,16 +392,27 @@ function sugerirRotas() {
 
   if (editando) return;
 
-  const id = formatarIdSensor(document.getElementById("id").value);
+  const id = formatarIdSensor(
+    document.getElementById("id").value
+  );
 
   if (!/^SENSOR_\d{2}$/.test(id)) return;
 
-  document.getElementById("rotaTemp").value = `sensores/${id}/temp`;
-  document.getElementById("rotaHum").value = `sensores/${id}/hum`;
-  document.getElementById("rotaLastSeen").value = `sensores/${id}/last_seen`;
+  document.getElementById("rotaTemp").value =
+    `sensores/${id}/temp`;
+
+  document.getElementById("rotaHum").value =
+    `sensores/${id}/hum`;
+
+  document.getElementById("rotaLastSeen").value =
+    `sensores/${id}/last_seen`;
+
 }
 
-document.getElementById("id").addEventListener("input", sugerirRotas);
+document.getElementById("id").addEventListener(
+  "input",
+  sugerirRotas
+);
 
 
 /* =====================================================
@@ -386,7 +435,9 @@ document.getElementById("logoAdmin").addEventListener("click", () => {
     } else {
       alert("Modo administrativo desativado.");
     }
+
   }
+
 });
 
 
@@ -394,21 +445,56 @@ document.getElementById("logoAdmin").addEventListener("click", () => {
    AUTENTICAÇÃO
 ===================================================== */
 
+/*
+  O painel aguarda a confirmação do Firebase.
+
+  O carregamento dos sensores só começa depois
+  que o Firebase confirmar que existe um usuário
+  autenticado.
+
+  O index.html permanece inalterado.
+*/
+
 auth.onAuthStateChanged(user => {
 
-  if (!user) {
-    window.location.href = "index.html";
+  if (user) {
+
+    autenticado = true;
+
+    document.getElementById("status").textContent =
+      "● Sistema conectado";
+
+    if (!carregamentoIniciado) {
+
+      carregamentoIniciado = true;
+
+      carregarSensores();
+
+    }
+
+  } else {
+
+    autenticado = false;
+
+    carregamentoIniciado = false;
+
+    window.location.replace("index.html");
+
   }
 
 });
 
+
 function fazerLogout() {
 
-  auth.signOut().then(() => {
-
-    window.location.href = "index.html";
-
-  }).catch(console.error);
+  auth.signOut()
+    .then(() => {
+      window.location.replace("index.html");
+    })
+    .catch(erro => {
+      console.error("Erro ao sair:", erro);
+      alert("Não foi possível encerrar a sessão.");
+    });
 
 }
 
@@ -432,6 +518,7 @@ function limparListeners() {
   listeners = {};
 
 }
+
 
 function ouvirRota(rota, callback) {
 
@@ -463,53 +550,33 @@ function ouvirRota(rota, callback) {
 
 
 /* =====================================================
-   ALERTAS POR E-MAIL
-===================================================== */
-
-function dispararEmailAlerta(emailDestino, equipamento, tipoAlerta, valorDetectado) {
-
-  if (!emailDestino) return;
-
-  emailjs.send("service_v0ldsah", "template_hnmc8uf", {
-
-    para_email: emailDestino,
-    equipamento: equipamento,
-    tipo: tipoAlerta,
-    valor: valorDetectado,
-    data: new Date().toLocaleString("pt-BR")
-
-  }).then(resposta => {
-
-    console.log("E-mail solicitado:", resposta.status);
-
-  }).catch(erro => {
-
-    console.error("Erro EmailJS:", erro);
-
-  });
-
-}
-
-
-/* =====================================================
    NOTIFICAÇÃO LOCAL DO NAVEGADOR
 ===================================================== */
 
 function dispararNotificacaoLocal(titulo, mensagem) {
 
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  if (
+    !("Notification" in window) ||
+    Notification.permission !== "granted"
+  ) return;
 
   try {
 
-    new Notification(titulo, { body: mensagem });
+    new Notification(titulo, {
+      body: mensagem
+    });
 
   } catch (erro) {
 
-    console.warn("Não foi possível exibir a notificação:", erro);
+    console.warn(
+      "Não foi possível exibir a notificação:",
+      erro
+    );
 
   }
 
 }
+
 
 async function solicitarPermissaoPush() {
 
@@ -527,7 +594,9 @@ async function solicitarPermissaoPush() {
     const botao = document.getElementById("btnPush");
 
     botao.textContent = "🔔 Notificações Ativas";
-    botao.className = "bg-emerald-600 text-white font-bold px-3 py-2 rounded-xl text-xs";
+
+    botao.className =
+      "bg-emerald-600 text-white font-bold px-3 py-2 rounded-xl text-xs";
 
   } else {
 
@@ -539,54 +608,74 @@ async function solicitarPermissaoPush() {
 
 
 /*
- * As notificações locais e os e-mails deste HTML
- * dependem de a página estar aberta e conectada.
- *
- * Isso não configura, por si só, push em segundo plano.
- */
+  IMPORTANTE:
 
-  /* =====================================================
+  O painel não envia e-mails.
+
+  Os endereços ficam salvos em:
+  central_sensores/SENSOR_XX/emailAlerta
+
+  O ESP32 deverá ler esse campo e realizar
+  o envio dos e-mails.
+
+  As notificações locais do navegador continuam
+  funcionando enquanto a página estiver aberta.
+*/
+
+
+/* =====================================================
    CARREGAMENTO DOS SENSORES
 ===================================================== */
 
-db.ref("central_sensores").on("value", snapshot => {
+function carregarSensores() {
 
-  limparListeners();
+  if (!autenticado) return;
 
-  const container = document.getElementById("sensores");
+  db.ref("central_sensores").on("value", snapshot => {
 
-  container.innerHTML = "";
+    limparListeners();
 
-  Object.keys(dadosSensores).forEach(chave => delete dadosSensores[chave]);
+    const container = document.getElementById("sensores");
 
-  if (!snapshot.exists()) {
+    container.innerHTML = "";
 
-    container.innerHTML =
-      '<p class="text-slate-500 col-span-full text-center">Nenhum sensor cadastrado.</p>';
+    Object.keys(dadosSensores).forEach(chave => {
+      delete dadosSensores[chave];
+    });
 
-    document.getElementById("status").textContent = "● Nenhum sensor";
+    if (!snapshot.exists()) {
 
-    return;
+      container.innerHTML =
+        '<p class="text-slate-500 col-span-full text-center">Nenhum sensor cadastrado.</p>';
 
-  }
+      document.getElementById("status").textContent =
+        "● Nenhum sensor";
 
-  document.getElementById("status").textContent = "● Sistema conectado";
+      return;
 
-  snapshot.forEach(item => {
+    }
 
-    dadosSensores[item.key] = item.val();
+    document.getElementById("status").textContent =
+      "● Sistema conectado";
 
-    criarCard(item.key, item.val());
+    snapshot.forEach(item => {
+
+      dadosSensores[item.key] = item.val();
+
+      criarCard(item.key, item.val());
+
+    });
+
+  }, erro => {
+
+    console.error("Erro central_sensores:", erro);
+
+    document.getElementById("status").textContent =
+      "● Erro de conexão";
 
   });
 
-}, erro => {
-
-  console.error("Erro central_sensores:", erro);
-
-  document.getElementById("status").textContent = "● Erro de conexão";
-
-});
+}
 
 
 /* =====================================================
@@ -608,7 +697,8 @@ function criarCard(id, sensor) {
 
   card.id = `card-${id}`;
 
-  card.className = "bg-white rounded-2xl border border-slate-200 shadow-sm p-5";
+  card.className =
+    "bg-white rounded-2xl border border-slate-200 shadow-sm p-5";
 
   card.innerHTML = `
 
@@ -664,8 +754,6 @@ function criarCard(id, sensor) {
           -- °C
         </div>
 
-        <div id="status-email-temp-${id}" class="text-[10px] text-rose-600 mt-1"></div>
-
       </div>
 
       <div id="box-hum-${id}" class="bg-slate-50 rounded-xl p-3 text-center border">
@@ -675,8 +763,6 @@ function criarCard(id, sensor) {
         <div id="hum-${id}" class="text-xl font-bold">
           -- %
         </div>
-
-        <div id="status-email-hum-${id}" class="text-[10px] text-rose-600 mt-1"></div>
 
       </div>
 
@@ -734,49 +820,68 @@ function criarCard(id, sensor) {
 
   /* TEMPERATURA */
 
-  ouvirRota(sensor.rotaTemp || `sensores/${id}/temp`, valor => {
+  ouvirRota(
+    sensor.rotaTemp || `sensores/${id}/temp`,
+    valor => {
 
-    const elemento = document.getElementById(`temp-${id}`);
+      const elemento = document.getElementById(`temp-${id}`);
 
-    const numero = Number(valor);
+      const numero = Number(valor);
 
-    if (elemento && Number.isFinite(numero)) {
+      if (elemento && Number.isFinite(numero)) {
 
-      elemento.textContent = numero.toFixed(1) + " °C";
+        elemento.textContent = numero.toFixed(1) + " °C";
 
-      verificarAlertaCaixas(id, sensor, numero, null);
+        verificarAlertaCaixas(
+          id,
+          sensor,
+          numero,
+          null
+        );
+
+      }
 
     }
-
-  });
+  );
 
 
   /* UMIDADE */
 
-  ouvirRota(sensor.rotaHum || `sensores/${id}/hum`, valor => {
+  ouvirRota(
+    sensor.rotaHum || `sensores/${id}/hum`,
+    valor => {
 
-    const elemento = document.getElementById(`hum-${id}`);
+      const elemento = document.getElementById(`hum-${id}`);
 
-    const numero = Number(valor);
+      const numero = Number(valor);
 
-    if (elemento && Number.isFinite(numero)) {
+      if (elemento && Number.isFinite(numero)) {
 
-      elemento.textContent = numero.toFixed(1) + " %";
+        elemento.textContent = numero.toFixed(1) + " %";
 
-      verificarAlertaCaixas(id, sensor, null, numero);
+        verificarAlertaCaixas(
+          id,
+          sensor,
+          null,
+          numero
+        );
+
+      }
 
     }
-
-  });
+  );
 
 
   /* ÚLTIMO CONTATO */
 
-  ouvirRota(sensor.rotaLastSeen || `sensores/${id}/last_seen`, valor => {
+  ouvirRota(
+    sensor.rotaLastSeen || `sensores/${id}/last_seen`,
+    valor => {
 
-    atualizarOnline(id, valor);
+      atualizarOnline(id, valor);
 
-  });
+    }
+  );
 
 }
 
@@ -789,7 +894,9 @@ function apagarHistoricoSensor(id) {
 
   if (!modoAdminAtivo) {
 
-    alert("Ative o modo administrativo clicando cinco vezes no nome CENTRAL NEWENERGY.");
+    alert(
+      "Ative o modo administrativo clicando cinco vezes no nome CENTRAL NEWENERGY."
+    );
 
     return;
 
@@ -819,7 +926,9 @@ function apagarHistoricoSensor(id) {
 
     .then(() => {
 
-      alert(`Histórico do ${id} apagado com sucesso.\n\nOs outros sensores não foram alterados.`);
+      alert(
+        `Histórico do ${id} apagado com sucesso.\n\nOs outros sensores não foram alterados.`
+      );
 
     })
 
@@ -838,16 +947,8 @@ function apagarHistoricoSensor(id) {
 
 
 /* =====================================================
-   NOVO SISTEMA ONLINE/OFFLINE
+   SISTEMA ONLINE/OFFLINE
 ===================================================== */
-
-/*
-   Esta função é executada quando o Firebase
-   recebe uma atualização do last_seen.
-
-   Ela apenas registra o último contato.
-   A verificação de ONLINE/OFFLINE é independente.
-*/
 
 function atualizarOnline(id, timestamp) {
 
@@ -858,27 +959,15 @@ function atualizarOnline(id, timestamp) {
   // Aceita timestamp em milissegundos ou segundos
 
   if (ts > 100000000000) {
-
     ts = Math.floor(ts / 1000);
-
   }
 
-  // Guarda o último contato recebido
-
   ultimoContatoSensor[id] = ts;
-
-  // Atualiza imediatamente o cartão
 
   verificarEstadoOnline(id);
 
 }
 
-
-/*
-   Verifica se o sensor continua comunicando.
-
-   Não depende de novas mensagens do Firebase.
-*/
 
 function verificarEstadoOnline(id) {
 
@@ -894,7 +983,8 @@ function verificarEstadoOnline(id) {
 
     elemento.textContent = "● Offline";
 
-    elemento.className = "text-sm text-rose-600 font-bold";
+    elemento.className =
+      "text-sm text-rose-600 font-bold";
 
     return;
 
@@ -904,9 +994,6 @@ function verificarEstadoOnline(id) {
 
   const diferenca = agora - ts;
 
-
-  // ONLINE: último contato dentro do limite configurado
-
   if (
     diferenca >= -10 &&
     diferenca <= TEMPO_LIMITE_OFFLINE
@@ -914,36 +1001,27 @@ function verificarEstadoOnline(id) {
 
     elemento.textContent = "● Online";
 
-    elemento.className = "text-sm text-emerald-600 font-bold";
+    elemento.className =
+      "text-sm text-emerald-600 font-bold";
 
   } else {
 
-    // OFFLINE: ultrapassou o tempo máximo sem comunicação
-
     elemento.textContent = "● Offline";
 
-    elemento.className = "text-sm text-rose-600 font-bold";
+    elemento.className =
+      "text-sm text-rose-600 font-bold";
 
   }
 
-
-  // Exibe o horário do último contato recebido
-
-  hora.textContent = new Date(ts * 1000).toLocaleTimeString("pt-BR");
+  hora.textContent =
+    new Date(ts * 1000).toLocaleTimeString("pt-BR");
 
 }
 
 
-/*
-   MONITORAMENTO AUTOMÁTICO
-
-   A cada 1 segundo a Central verifica todos
-   os sensores cadastrados.
-
-   Assim, mesmo que o Firebase não envie
-   uma nova atualização, o status muda
-   automaticamente para OFFLINE.
-*/
+/* =====================================================
+   MONITORAMENTO AUTOMÁTICO ONLINE/OFFLINE
+===================================================== */
 
 setInterval(() => {
 
@@ -957,7 +1035,7 @@ setInterval(() => {
 
 
 /* =====================================================
-   VERIFICAÇÃO DOS LIMITES E ALERTAS
+   VERIFICAÇÃO DOS LIMITES E ALERTAS LOCAIS
 ===================================================== */
 
 function verificarAlertaCaixas(
@@ -967,23 +1045,19 @@ function verificarAlertaCaixas(
   umidadeForcada = null
 ) {
 
-  const agora = Date.now();
-
-  const intervalo =
-    Math.max(1, Number(sensor.intervaloAlerta) || 15) * 60000;
-
-  const email = sensor.emailAlerta;
-
   const nome = sensor.nome || id;
 
 
   function verificar(tipo, valor, minimo, maximo, unidade) {
 
-    if (valor === null || !Number.isFinite(Number(valor))) return;
+    if (
+      valor === null ||
+      !Number.isFinite(Number(valor))
+    ) return;
 
-    const caixa = document.getElementById(`box-${tipo}-${id}`);
-
-    const status = document.getElementById(`status-email-${tipo}-${id}`);
+    const caixa = document.getElementById(
+      `box-${tipo}-${id}`
+    );
 
     if (!caixa) return;
 
@@ -997,8 +1071,6 @@ function verificarAlertaCaixas(
 
 
     const chaveAlerta = `ne_alert_${id}_${tipo}`;
-
-    const chaveEmail = `ne_email_${id}_${tipo}`;
 
 
     if (fora) {
@@ -1021,50 +1093,12 @@ function verificarAlertaCaixas(
 
       }
 
-
-      const ultimoEmail =
-        Number(localStorage.getItem(chaveEmail)) || 0;
-
-
-      if (agora - ultimoEmail >= intervalo) {
-
-        localStorage.setItem(chaveEmail, String(agora));
-
-        dispararEmailAlerta(
-
-          email,
-
-          nome,
-
-          tipo === "temp"
-            ? "Temperatura Anormal"
-            : "Umidade Anormal",
-
-          Number(valor).toFixed(1) + unidade
-
-        );
-
-        if (status) {
-          status.textContent = "✉️ Solicitação de e-mail realizada";
-        }
-
-      } else if (status) {
-
-        const restante =
-          Math.ceil((intervalo - (agora - ultimoEmail)) / 60000);
-
-        status.textContent = `⏳ Próximo e-mail em ~${restante} min`;
-
-      }
-
     } else {
 
       caixa.className =
         "bg-slate-50 rounded-xl p-3 text-center border border-slate-100";
 
       alertasEmMemoria[chaveAlerta] = false;
-
-      if (status) status.textContent = "";
 
     }
 
@@ -1088,14 +1122,26 @@ function verificarAlertaCaixas(
     : parseFloat(textoHum);
 
 
-  verificar("temp", temperatura, sensor.tempMin, sensor.tempMax, "°C");
+  verificar(
+    "temp",
+    temperatura,
+    sensor.tempMin,
+    sensor.tempMax,
+    "°C"
+  );
 
-  verificar("hum", umidade, sensor.humMin, sensor.humMax, "%");
+  verificar(
+    "hum",
+    umidade,
+    sensor.humMin,
+    sensor.humMax,
+    "%"
+  );
 
 }
 
 
-  /* =====================================================
+/* =====================================================
    ABRIR FORMULÁRIO DE CADASTRO
 ===================================================== */
 
@@ -1103,7 +1149,9 @@ function abrirModal() {
 
   if (!modoAdminAtivo) {
 
-    alert("Ative o modo administrativo clicando cinco vezes no nome CENTRAL NEWENERGY.");
+    alert(
+      "Ative o modo administrativo clicando cinco vezes no nome CENTRAL NEWENERGY."
+    );
 
     return;
 
@@ -1113,7 +1161,8 @@ function abrirModal() {
 
   document.getElementById("formSensor").reset();
 
-  document.getElementById("titulo").textContent = "Novo Sensor";
+  document.getElementById("titulo").textContent =
+    "Novo Sensor";
 
   document.getElementById("id").disabled = false;
 
@@ -1153,7 +1202,9 @@ function editar(id) {
 
   if (!modoAdminAtivo) {
 
-    alert("Ative o modo administrativo clicando cinco vezes no nome CENTRAL NEWENERGY.");
+    alert(
+      "Ative o modo administrativo clicando cinco vezes no nome CENTRAL NEWENERGY."
+    );
 
     return;
 
@@ -1259,21 +1310,50 @@ function salvar(event) {
 
   event.preventDefault();
 
+  if (!autenticado) {
+
+    alert("Sua sessão não está autenticada. Faça login novamente.");
+
+    return;
+
+  }
+
   if (!modoAdminAtivo) {
 
-    alert("Modo administrativo desativado. Não é possível salvar alterações.");
+    alert(
+      "Modo administrativo desativado. Não é possível salvar alterações."
+    );
 
     return;
 
   }
 
 
-  const id = formatarIdSensor(document.getElementById("id").value);
+  const id = formatarIdSensor(
+    document.getElementById("id").value
+  );
 
 
   if (!/^SENSOR_\d{2}$/.test(id)) {
 
-    alert("Use o formato SENSOR_01, SENSOR_02, SENSOR_03 etc., conforme o código do ESP32.");
+    alert(
+      "Use o formato SENSOR_01, SENSOR_02, SENSOR_03 etc., conforme o código do ESP32."
+    );
+
+    return;
+
+  }
+
+
+  const emailsInformados =
+    document.getElementById("emailAlerta").value;
+
+  if (!validarEmails(emailsInformados)) {
+
+    alert(
+      "Um ou mais e-mails são inválidos.\n\n" +
+      "Separe os endereços utilizando ponto e vírgula (;)."
+    );
 
     return;
 
@@ -1296,14 +1376,18 @@ function salvar(event) {
     humMax: campoNum("humMax"),
 
 
-    emailAlerta: document.getElementById("emailAlerta").value.trim(),
+    // Lista normalizada para leitura pelo ESP32
+    emailAlerta: normalizarEmails(emailsInformados),
 
 
     freqRegistro: Math.max(
 
       1,
 
-      parseInt(document.getElementById("freqRegistro").value, 10) || 60
+      parseInt(
+        document.getElementById("freqRegistro").value,
+        10
+      ) || 60
 
     ),
 
@@ -1312,7 +1396,10 @@ function salvar(event) {
 
       1,
 
-      parseInt(document.getElementById("intervaloAlerta").value, 10) || 15
+      parseInt(
+        document.getElementById("intervaloAlerta").value,
+        10
+      ) || 15
 
     ),
 
@@ -1367,7 +1454,9 @@ function salvar(event) {
 
       console.error(erro);
 
-      alert("Erro ao salvar no Firebase. Verifique a conexão e as permissões.");
+      alert(
+        "Erro ao salvar no Firebase. Verifique a conexão e as permissões."
+      );
 
     });
 
@@ -1382,14 +1471,18 @@ function excluir(id) {
 
   if (!modoAdminAtivo) {
 
-    alert("Ative o modo administrativo clicando cinco vezes no nome CENTRAL NEWENERGY.");
+    alert(
+      "Ative o modo administrativo clicando cinco vezes no nome CENTRAL NEWENERGY."
+    );
 
     return;
 
   }
 
 
-  if (!confirm(`Deseja excluir permanentemente o ${id} da central?`)) return;
+  if (
+    !confirm(`Deseja excluir permanentemente o ${id} da central?`)
+  ) return;
 
 
   db.ref(`central_sensores/${id}`).remove()
@@ -1413,6 +1506,7 @@ function excluir(id) {
 </script>
 
 <!-- RODAPÉ NEWENERGY -->
+
 <footer class="bg-white border-t border-slate-200 mt-10">
   <div class="max-w-7xl mx-auto px-6 py-6 text-center">
 
@@ -1429,6 +1523,7 @@ function excluir(id) {
     </p>
 
     <div class="flex flex-wrap justify-center items-center gap-5 mt-3">
+
       <a href="https://www.instagram.com/newenergy.solucoes/"
          target="_blank"
          rel="noopener noreferrer"
@@ -1442,6 +1537,7 @@ function excluir(id) {
          class="text-emerald-600 hover:text-emerald-700 text-sm font-semibold transition">
         💬 (82) 98706-4292
       </a>
+
     </div>
 
     <p class="text-xs text-slate-400 mt-4">
@@ -1453,6 +1549,3 @@ function excluir(id) {
 
 </body>
 </html>
-
-
-escreva aqui completo corrigido cirurgicamente

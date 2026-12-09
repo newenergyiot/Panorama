@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -31,15 +30,15 @@
   </style>
 </head>
 
-<body class="bg-slate-50 font-sans min-h-screen">
+<body class="bg-slate-50 font-sans min-h-screen flex flex-col">
 
-<header class="bg-white border-b p-5 shadow-sm">
+<header class="bg-white border-b p-5 shadow-sm sticky top-0 z-30">
   <div class="max-w-7xl mx-auto flex flex-wrap gap-3 justify-between items-center">
 
     <div id="logoAdmin" class="cursor-pointer select-none"
          title="Clique 5 vezes para opções administrativas">
       <h1 class="text-2xl font-bold text-slate-800">CENTRAL NEWENERGY</h1>
-      <p class="text-sm text-blue-600">Monitoramento Geral</p>
+      <p class="text-sm text-blue-600">Monitoramento, Presença &amp; Controle IR</p>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
@@ -67,8 +66,38 @@
   </div>
 </header>
 
-<main class="max-w-7xl mx-auto p-6">
+<main class="max-w-7xl mx-auto p-6 w-full flex-1 space-y-6">
+
+  <!-- Resumo Geral de Consumo, Desperdício e Economia -->
+  <section id="resumoGeral" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+      <span class="text-xs font-bold text-slate-400 uppercase">Consumo Estimado (Hoje)</span>
+      <div id="resumoCusto" class="text-2xl font-bold text-slate-800 mt-1">R$ 0,00</div>
+      <div id="resumoKwh" class="text-xs text-slate-500 mt-1">0,00 kWh acumulados</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+      <span class="text-xs font-bold text-amber-600 uppercase">Desperdício em Sala Vazia</span>
+      <div id="resumoDesperdicio" class="text-2xl font-bold text-amber-700 mt-1">R$ 0,00</div>
+      <div id="resumoTempoVazio" class="text-xs text-slate-500 mt-1">0 min sem presença com A/C ativo</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+      <span class="text-xs font-bold text-emerald-600 uppercase">Economia Estimada</span>
+      <div id="resumoEconomia" class="text-2xl font-bold text-emerald-700 mt-1">R$ 0,00</div>
+      <div class="text-xs text-slate-500 mt-1">Modulação + desligamento por ausência</div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+      <span class="text-xs font-bold text-blue-600 uppercase">Gasto Atual Estimado</span>
+      <div id="resumoTaxaHora" class="text-2xl font-bold text-blue-700 mt-1">R$ 0,00/h</div>
+      <div id="resumoSensoresAtivos" class="text-xs text-slate-500 mt-1">0 unidades monitoradas</div>
+    </div>
+  </section>
+
+  <!-- Grade de Sensores -->
   <div id="sensores" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
 </main>
 
 <!-- MODAL DO SENSOR -->
@@ -85,11 +114,11 @@
         </h2>
 
         <p class="text-xs text-slate-500">
-          Configurações Gerais e Serviços
+          Configurações Gerais, Climatização, Presença e Serviços
         </p>
       </div>
 
-      <button onclick="fecharModal()" class="text-slate-400 font-bold">
+      <button onclick="fecharModal()" class="text-slate-400 hover:text-slate-600 font-bold">
         ✕
       </button>
 
@@ -119,14 +148,14 @@
             <label class="text-xs font-bold text-slate-500">
               Temperatura mínima (°C)
             </label>
-            <input id="tempMin" type="number" step="0.1" placeholder="2.0" class="campo">
+            <input id="tempMin" type="number" step="0.1" placeholder="18.0" class="campo">
           </div>
 
           <div>
             <label class="text-xs font-bold text-slate-500">
               Temperatura máxima (°C)
             </label>
-            <input id="tempMax" type="number" step="0.1" placeholder="8.0" class="campo">
+            <input id="tempMax" type="number" step="0.1" placeholder="26.0" class="campo">
           </div>
 
           <div>
@@ -147,9 +176,9 @@
 
         <label class="text-xs font-bold text-slate-500">
           E-mails para alertas
-        </label>
+  </label>
 
-        <input
+   <input
           id="emailAlerta"
           type="text"
           placeholder="tecnico@empresa.com; gerente@empresa.com"
@@ -160,6 +189,60 @@
           Informe um ou mais e-mails separados por ponto e vírgula (;).
           O ESP32 utilizará essa lista para enviar os alertas.
         </p>
+
+      </div>
+
+      <div class="space-y-2 pt-2 border-t">
+
+        <span class="text-xs font-bold text-sky-600 uppercase">
+          Climatização, Rendimento e Presença (Radar)
+        </span>
+
+        <div class="grid grid-cols-2 gap-2">
+
+          <div>
+            <label class="text-xs font-bold text-slate-500">
+              Potência média A/C (W)
+            </label>
+            <input id="potenciaWatts" type="number" min="100" max="15000" step="50" value="1100" class="campo">
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-500">
+              Tarifa energia (R$/kWh)
+            </label>
+            <input id="tarifaKwh" type="number" min="0.1" max="5" step="0.01" value="0.95" class="campo">
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-500">
+              Temperatura alvo (°C)
+            </label>
+            <input id="tempAlvo" type="number" min="16" max="30" step="0.5" value="22.0" class="campo">
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-500">
+              Alerta sem queda (min)
+            </label>
+            <input id="minutosAlertaQueda" type="number" min="5" max="120" step="1" value="20" class="campo">
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-slate-500">
+              Desligar sem presença (min)
+            </label>
+            <input id="minutosDesligarVazio" type="number" min="5" max="180" step="5" value="20" class="campo">
+          </div>
+
+          <div class="flex items-end pb-1">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer">
+              <input id="autoDesligarVazio" type="checkbox" checked class="w-4 h-4 accent-blue-600">
+              Desligar se sala vazia
+            </label>
+          </div>
+
+        </div>
 
       </div>
 
@@ -239,6 +322,11 @@
         </label>
         <input id="rotaLastSeen" required class="campo" placeholder="sensores/SENSOR_01/last_seen">
 
+        <label class="text-xs font-bold text-slate-500">
+          Rota presença radar (opcional)
+        </label>
+        <input id="rotaPresenca" class="campo" placeholder="sensores/SENSOR_01/presenca">
+
       </div>
 
       <div class="flex gap-2 pt-3 border-t">
@@ -297,6 +385,7 @@ let carregamentoIniciado = false;
 const dadosSensores = {};
 const alertasEmMemoria = {};
 const ultimoContatoSensor = {};
+const telemetriaViva = {};
 
 const TEMPO_LIMITE_OFFLINE = 70;
 const INTERVALO_VERIFICACAO_ONLINE = 1000;
@@ -335,6 +424,13 @@ function formatarIdSensor(valor) {
     : texto;
 }
 
+function formatarBRL(valor) {
+  return Number(valor || 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL"
+  });
+}
+
 
 /* =====================================================
    NORMALIZAÇÃO DOS E-MAILS
@@ -364,8 +460,7 @@ function validarEmails(valor) {
   return lista.every(email => regex.test(email));
 
 }
-
-
+    
 /* =====================================================
    CONTROLE DO MODO ADMINISTRATIVO
 ===================================================== */
@@ -407,6 +502,9 @@ function sugerirRotas() {
   document.getElementById("rotaLastSeen").value =
     `sensores/${id}/last_seen`;
 
+  document.getElementById("rotaPresenca").value =
+    `sensores/${id}/presenca`;
+
 }
 
 document.getElementById("id").addEventListener(
@@ -430,11 +528,11 @@ document.getElementById("logoAdmin").addEventListener("click", () => {
 
     atualizarVisibilidadeAdmin();
 
-    if (modoAdminAtivo) {
-      alert("Modo administrativo ativado.");
-    } else {
-      alert("Modo administrativo desativado.");
-    }
+    alert(
+      modoAdminAtivo
+        ? "Modo administrativo ativado."
+        : "Modo administrativo desativado."
+    );
 
   }
 
@@ -444,16 +542,6 @@ document.getElementById("logoAdmin").addEventListener("click", () => {
 /* =====================================================
    AUTENTICAÇÃO
 ===================================================== */
-
-/*
-  O painel aguarda a confirmação do Firebase.
-
-  O carregamento dos sensores só começa depois
-  que o Firebase confirmar que existe um usuário
-  autenticado.
-
-  O index.html permanece inalterado.
-*/
 
 auth.onAuthStateChanged(user => {
 
@@ -607,20 +695,316 @@ async function solicitarPermissaoPush() {
 }
 
 
-/*
-  IMPORTANTE:
+/* =====================================================
+   DIAGNÓSTICO DE CONDIÇÃO DO A/C E CONSUMO
+===================================================== */
 
-  O painel não envia e-mails.
+function garantirEstadoTelemetria(id, sensor) {
+  if (!telemetriaViva[id]) {
+    telemetriaViva[id] = {
+      acLigado: false,
+      origemComando: "Aguardando",
+      tempAtual: null,
+      tempAoLigar: null,
+      umidadeAtual: null,
+      umidadeAoLigar: null,
+      presenca: null,
+      minutosLigado: 0,
+      minutosSemPresenca: 0,
+      kwhHoje: 0,
+      minutosDesperdicioHoje: 0,
+      economiaHojeReais: 0,
+      setpoint: Number(sensor.tempAlvo ?? 22),
+      ultimoTickMs: Date.now()
+    };
+  }
+  return telemetriaViva[id];
+}
 
-  Os endereços ficam salvos em:
-  central_sensores/SENSOR_XX/emailAlerta
+function avaliarCondicaoSensor(id, sensor) {
+  const st = garantirEstadoTelemetria(id, sensor);
+  const potenciaW = Number(sensor.potenciaWatts ?? 1100);
+  const tarifa = Number(sensor.tarifaKwh ?? 0.95);
+  const tempAlvo = Number(sensor.tempAlvo ?? 22);
+  const limiteQuedaMin = Number(sensor.minutosAlertaQueda ?? 20);
 
-  O ESP32 deverá ler esse campo e realizar
-  o envio dos e-mails.
+  const ligado = Boolean(st.acLigado);
+  const presencaConhecida = st.presenca !== null && st.presenca !== undefined;
+  const salaOcupada = Boolean(st.presenca);
 
-  As notificações locais do navegador continuam
-  funcionando enquanto a página estiver aberta.
-*/
+  const quedaTemp = (st.tempAoLigar !== null && st.tempAtual !== null)
+    ? (st.tempAoLigar - st.tempAtual)
+    : 0;
+
+  const quedaUmidade = (st.umidadeAoLigar !== null && st.umidadeAtual !== null)
+    ? (st.umidadeAoLigar - st.umidadeAtual)
+    : 0;
+
+  const deltaAlvo = (st.tempAtual !== null)
+    ? (st.tempAtual - tempAlvo)
+    : 0;
+
+  if (!ligado) {
+    return {
+      condicao: "Desligado",
+      badgeClass: "bg-slate-100 text-slate-600 border-slate-200",
+      potenciaAtualW: 0,
+      custoHora: 0,
+      semRendimento: false,
+      resumo: presencaConhecida
+        ? (salaOcupada ? "A/C desligado · Sala ocupada" : "A/C desligado · Sala vazia")
+        : "A/C desligado"
+    };
+  }
+
+  // Verifica se está ligado há tempo suficiente sem queda térmica nem desumidificação
+  const semRendimento =
+    st.minutosLigado >= limiteQuedaMin &&
+    quedaTemp < 0.8 &&
+    quedaUmidade < 4 &&
+    deltaAlvo > 1.2;
+
+  if (semRendimento) {
+    return {
+      condicao: "⚠️ Sem Rendimento / Gás",
+      badgeClass: "bg-rose-100 text-rose-700 border-rose-300",
+      potenciaAtualW: potenciaW,
+      custoHora: (potenciaW / 1000) * tarifa,
+      semRendimento: true,
+      resumo: `Ligado há ${st.minutosLigado} min sem queda térmica (${quedaTemp.toFixed(1)}°C). Verificar gás/filtro.`
+    };
+  }
+
+  // Em regime próximo à temperatura alvo (~45% da potência)
+  if (st.tempAtual !== null && deltaAlvo <= 0.5) {
+    const wattsRegime = Math.round(potenciaW * 0.45);
+    if (presencaConhecida && !salaOcupada) {
+      return {
+        condicao: "Em Regime (Sala Vazia)",
+        badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+        potenciaAtualW: wattsRegime,
+        custoHora: (wattsRegime / 1000) * tarifa,
+        semRendimento: false,
+        resumo: `Em regime sem presença há ${st.minutosSemPresenca} min.`
+      };
+    }
+    return {
+      condicao: "Em Regime (Estável)",
+      badgeClass: "bg-emerald-100 text-emerald-700 border-emerald-300",
+      potenciaAtualW: wattsRegime,
+      custoHora: (wattsRegime / 1000) * tarifa,
+      semRendimento: false,
+      resumo: "Temperatura próxima ao alvo em regime econômico."
+    };
+  }
+
+  // Refrigerando em carga alta (~92% da potência)
+  const wattsCarga = Math.round(potenciaW * 0.92);
+  if (presencaConhecida && !salaOcupada) {
+    return {
+      condicao: "Refrigerando (Sala Vazia)",
+      badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+      potenciaAtualW: wattsCarga,
+      custoHora: (wattsCarga / 1000) * tarifa,
+      semRendimento: false,
+      resumo: `Refrigerando sem presença há ${st.minutosSemPresenca} min.`
+    };
+  }
+
+  return {
+    condicao: st.minutosLigado < 8 ? "Partindo / Refrigerando" : "Refrigerando",
+    badgeClass: "bg-sky-100 text-sky-700 border-sky-300",
+    potenciaAtualW: wattsCarga,
+    custoHora: (wattsCarga / 1000) * tarifa,
+    semRendimento: false,
+    resumo: `Queda desde ligar: ${quedaTemp.toFixed(1)}°C · Origem: ${st.origemComando}`
+  };
+}
+
+function atualizarCartaoCondicaoEConsumo(id) {
+  const sensor = dadosSensores[id];
+  if (!sensor) return;
+
+  const st = garantirEstadoTelemetria(id, sensor);
+  const diag = avaliarCondicaoSensor(id, sensor);
+  const tarifa = Number(sensor.tarifaKwh ?? 0.95);
+  const potenciaW = Number(sensor.potenciaWatts ?? 1100);
+
+  const badge = document.getElementById(`condicao-${id}`);
+  const detalhe = document.getElementById(`condicao-detalhe-${id}`);
+  const consumoEl = document.getElementById(`consumo-${id}`);
+  const desperdicioEl = document.getElementById(`desperdicio-${id}`);
+
+  if (badge) {
+    badge.textContent = diag.condicao;
+    badge.className = `text-xs font-bold px-2.5 py-1 rounded-full border ${diag.badgeClass}`;
+  }
+
+  if (detalhe) {
+    detalhe.textContent = diag.resumo;
+  }
+
+  const custoHoje = Number(st.kwhHoje || 0) * tarifa;
+  const custoDesperdicio = (Number(st.minutosDesperdicioHoje || 0) / 60) * (potenciaW / 1000) * tarifa;
+
+  if (consumoEl) {
+    consumoEl.textContent = `${formatBRL(custoHoje)} (${Number(st.kwhHoje || 0).toFixed(2)} kWh)`;
+  }
+
+  if (desperdicioEl) {
+    desperdicioEl.textContent = `${formatBRL(custoDesperdicio)} (${Number(st.minutosDesperdicioHoje || 0)} min vazio)`;
+  }
+
+  // Notificação local de baixo rendimento
+  const chaveRendimento = `ne_rendimento_${id}`;
+  if (diag.semRendimento && !alertasEmMemoria[chaveRendimento]) {
+    alertasEmMemoria[chaveRendimento] = true;
+    dispararNotificacaoLocal(
+      `⚠️ Baixo rendimento no A/C: ${sensor.nome || id}`,
+      diag.resumo
+    );
+  } else if (!diag.semRendimento) {
+    alertasEmMemoria[chaveRendimento] = false;
+  }
+
+  atualizarResumoGeral();
+}
+
+function atualizarResumoGeral() {
+  let totalKwh = 0;
+  let totalCusto = 0;
+  let totalDesperdicioReais = 0;
+  let totalMinVazio = 0;
+  let totalEconomiaReais = 0;
+  let taxaHoraAtual = 0;
+
+  const ids = Object.keys(dadosSensores);
+
+  ids.forEach(id => {
+    const sensor = dadosSensores[id] || {};
+    const st = garantirEstadoTelemetria(id, sensor);
+    const diag = avaliarCondicaoSensor(id, sensor);
+    const tarifa = Number(sensor.tarifaKwh ?? 0.95);
+    const potenciaW = Number(sensor.potenciaWatts ?? 1100);
+
+    const kwh = Number(st.kwhHoje || 0);
+    const minVazio = Number(st.minutosDesperdicioHoje || 0);
+
+    totalKwh += kwh;
+    totalCusto += kwh * tarifa;
+    totalMinVazio += minVazio;
+    totalDesperdicioReais += (minVazio / 60) * (potenciaW / 1000) * tarifa;
+    totalEconomiaReais += Number(st.economiaHojeReais || 0);
+    taxaHoraAtual += Number(diag.custoHora || 0);
+  });
+
+  document.getElementById("resumoCusto").textContent = formatBRL(totalCusto);
+  document.getElementById("resumoKwh").textContent = `${totalKwh.toFixed(2).replace(".", ",")} kWh acumulados`;
+  document.getElementById("resumoDesperdicio").textContent = formatBRL(totalDesperdicioReais);
+  document.getElementById("resumoTempoVazio").textContent = `${totalMinVazio} min sem presença com A/C ativo`;
+  document.getElementById("resumoEconomia").textContent = formatBRL(totalEconomiaReais);
+  document.getElementById("resumoTaxaHora").textContent = `${formatBRL(taxaHoraAtual)}/h`;
+  document.getElementById("resumoSensoresAtivos").textContent = `${ids.length} unidade(s) monitorada(s)`;
+}
+
+// Acumula tempo ligado, kWh estimado e minutos em sala vazia a cada minuto
+setInterval(() => {
+  Object.keys(dadosSensores).forEach(id => {
+    const sensor = dadosSensores[id];
+    if (!sensor) return;
+    const st = garantirEstadoTelemetria(id, sensor);
+    const diag = avaliarCondicaoSensor(id, sensor);
+
+    if (st.acLigado) {
+      st.minutosLigado = Number(st.minutosLigado || 0) + 1;
+      const kwhNoMinuto = (Number(diag.potenciaAtualW || 0) / 1000) / 60;
+      st.kwhHoje = Number(st.kwhHoje || 0) + kwhNoMinuto;
+
+      // Economia estimada pela modulação em relação à potência nominal
+      const potenciaNominalW = Number(sensor.potenciaWatts ?? 1100);
+      const tarifa = Number(sensor.tarifaKwh ?? 0.95);
+      const economiaMin = Math.max(0, ((potenciaNominalW - Number(diag.potenciaAtualW || 0)) / 1000) / 60) * tarifa;
+      st.economiaHojeReais = Number(st.economiaHojeReais || 0) + economiaMin;
+
+      if (st.presenca === false) {
+        st.minutosSemPresenca = Number(st.minutosSemPresenca || 0) + 1;
+        st.minutosDesperdicioHoje = Number(st.minutosDesperdicioHoje || 0) + 1;
+
+        // Desligamento automático opcional quando sala fica vazia pelo tempo configurado
+        const limiteVazio = Number(sensor.minutosDesligarVazio ?? 20);
+        if (sensor.autoDesligarVazio && st.minutosSemPresenca >= limiteVazio) {
+          enviarComandoIR(id, "desligar", null, "Automação Presença");
+          st.economiaHojeReais = Number(st.economiaHojeReais || 0) + ((potenciaNominalW / 1000) * 0.25 * tarifa);
+        }
+      } else {
+        st.minutosSemPresenca = 0;
+      }
+    } else {
+      st.minutosLigado = 0;
+      if (st.presenca === false) {
+        st.minutosSemPresenca = Number(st.minutosSemPresenca || 0) + 1;
+      } else {
+        st.minutosSemPresenca = 0;
+      }
+    }
+
+    atualizarCartaoCondicaoEConsumo(id);
+  });
+}, 60000);
+
+
+/* =====================================================
+   COMANDOS IR DO CARTÃO
+===================================================== */
+
+function alterarSetpointCartao(id, delta) {
+  const sensor = dadosSensores[id] || {};
+  const st = garantirEstadoTelemetria(id, sensor);
+  const atual = Number(st.setpoint ?? sensor.tempAlvo ?? 22);
+  const novo = Math.min(30, Math.max(16, atual + delta));
+  st.setpoint = novo;
+
+  const label = document.getElementById(`setpoint-${id}`);
+  if (label) label.textContent = `${novo}°C`;
+}
+
+function enviarComandoIR(id, acao, valor = null, origem = "Painel NewEnergy") {
+  const sensor = dadosSensores[id] || {};
+  const st = garantirEstadoTelemetria(id, sensor);
+  const payload = {
+    acao,
+    valor,
+    origem,
+    timestamp: Math.floor(Date.now() / 1000)
+  };
+
+  if (acao === "ligar") {
+    st.acLigado = true;
+    st.origemComando = origem;
+    st.minutosLigado = 1;
+    st.tempAoLigar = st.tempAtual;
+    st.umidadeAoLigar = st.umidadeAtual;
+  } else if (acao === "desligar") {
+    st.acLigado = false;
+    st.origemComando = origem;
+    st.minutosLigado = 0;
+  } else if (acao === "temp" && valor !== null) {
+    st.acLigado = true;
+    st.setpoint = Number(valor);
+    st.origemComando = origem;
+  }
+
+  atualizarCartaoCondicaoEConsumo(id);
+
+  if (!db) return;
+
+  db.ref(`sensores/${id}/comando_ir`).set(payload)
+    .catch(erro => console.error("Erro ao enviar comando IR:", erro));
+
+  if (acao === "ligar" || acao === "desligar") {
+    db.ref(`sensores/${id}/ac_estado`).set(acao === "ligar").catch(() => {});
+  }
+}
 
 
 /* =====================================================
@@ -651,6 +1035,8 @@ function carregarSensores() {
       document.getElementById("status").textContent =
         "● Nenhum sensor";
 
+      atualizarResumoGeral();
+
       return;
 
     }
@@ -665,6 +1051,8 @@ function carregarSensores() {
       criarCard(item.key, item.val());
 
     });
+
+    atualizarResumoGeral();
 
   }, erro => {
 
@@ -692,124 +1080,194 @@ function criarCard(id, sensor) {
   const tempMax = sensor.tempMax ?? "--";
   const humMin = sensor.humMin ?? "--";
   const humMax = sensor.humMax ?? "--";
+  const setpointInicial = Number(sensor.tempAlvo ?? 22);
 
   const frequencia = Number(sensor.freqRegistro) || 60;
+
+  garantirEstadoTelemetria(id, sensor);
 
   card.id = `card-${id}`;
 
   card.className =
-    "bg-white rounded-2xl border border-slate-200 shadow-sm p-5";
+    "bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between";
 
   card.innerHTML = `
 
-    <div class="flex justify-between items-start">
+    <div>
 
-      <div>
+      <div class="flex justify-between items-start gap-2">
 
-        <p class="text-xs text-slate-400 font-bold">
-          ${escapeHtml(id)}
-        </p>
+        <div>
 
-        <h2 class="text-lg font-bold text-slate-800">
-          ${escapeHtml(sensor.nome || "Sensor")}
-        </h2>
+          <p class="text-xs text-slate-400 font-bold">
+            ${escapeHtml(id)}
+          </p>
 
-        <p class="text-xs text-slate-500">
-          Cliente: ${escapeHtml(sensor.clientID || "-")}
-        </p>
+          <h2 class="text-lg font-bold text-slate-800">
+            ${escapeHtml(sensor.nome || "Sensor")}
+          </h2>
 
-      </div>
+          <p class="text-xs text-slate-500">
+            Cliente: ${escapeHtml(sensor.clientID || "-")}
+          </p>
 
-      <div class="flex gap-2">
+        </div>
 
-        <button onclick="editar('${escapeHtml(id)}')"
-          class="acao-admin hidden bg-slate-100 px-3 py-1.5 rounded-lg"
-          title="Editar configurações">
-          ✏️
-        </button>
+        <div class="flex gap-1.5">
 
-        <button onclick="excluir('${escapeHtml(id)}')"
-          class="acao-admin hidden bg-slate-100 px-3 py-1.5 rounded-lg"
-          title="Excluir sensor da central">
-          🗑️
-        </button>
+          <button onclick="editar('${escapeHtml(id)}')"
+            class="acao-admin hidden bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg text-xs"
+            title="Editar configurações">
+            ✏️
+          </button>
 
-        <button onclick="apagarHistoricoSensor('${escapeHtml(id)}')"
-          class="acao-admin hidden bg-rose-100 text-rose-700 px-3 py-1.5 rounded-lg text-xs font-bold"
-          title="Apagar somente o histórico deste sensor">
-          🧹
-        </button>
+          <button onclick="excluir('${escapeHtml(id)}')"
+            class="acao-admin hidden bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg text-xs"
+            title="Excluir sensor da central">
+            🗑️
+          </button>
 
-      </div>
+          <button onclick="apagarHistoricoSensor('${escapeHtml(id)}')"
+            class="acao-admin hidden bg-rose-100 hover:bg-rose-200 text-rose-700 px-2.5 py-1.5 rounded-lg text-xs font-bold"
+            title="Apagar somente o histórico deste sensor">
+            🧹
+          </button>
 
-    </div>
-
-    <div class="grid grid-cols-2 gap-3 mt-4">
-
-      <div id="box-temp-${id}" class="bg-slate-50 rounded-xl p-3 text-center border">
-
-        <span class="text-xs text-slate-500">Temperatura</span>
-
-        <div id="temp-${id}" class="text-xl font-bold">
-          -- °C
         </div>
 
       </div>
 
-      <div id="box-hum-${id}" class="bg-slate-50 rounded-xl p-3 text-center border">
+      <!-- Condição Real do A/C e Presença -->
+      <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-100">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="condicao-${id}" class="text-xs font-bold px-2.5 py-1 rounded-full border bg-slate-100 text-slate-600 border-slate-200">
+            Desligado
+          </span>
+          <span id="presenca-${id}" class="text-xs font-semibold text-slate-500">
+            Radar: --
+          </span>
+        </div>
+        <p id="condicao-detalhe-${id}" class="text-xs text-slate-500 mt-1.5">
+          Aguardando leitura do ambiente...
+        </p>
+      </div>
 
-        <span class="text-xs text-slate-500">Umidade</span>
+      <!-- Temperatura e Umidade -->
+      <div class="grid grid-cols-2 gap-3 mt-3">
 
-        <div id="hum-${id}" class="text-xl font-bold">
-          -- %
+        <div id="box-temp-${id}" class="bg-slate-50 rounded-xl p-3 text-center border">
+
+          <span class="text-xs text-slate-500">Temperatura</span>
+
+          <div id="temp-${id}" class="text-xl font-bold">
+            -- °C
+          </div>
+
+        </div>
+
+        <div id="box-hum-${id}" class="bg-slate-50 rounded-xl p-3 text-center border">
+
+          <span class="text-xs text-slate-500">Umidade</span>
+
+          <div id="hum-${id}" class="text-xl font-bold">
+            -- %
+          </div>
+
         </div>
 
       </div>
 
-    </div>
+      <!-- Consumo e Desperdício -->
+        <div class="mt-3 px-3 py-2 bg-slate-50 rounded-lg text-xs text-slate-600 space-y-1 border border-slate-100">
+        <div class="flex justify-between">
+          <span>Consumo hoje:</span>
+          <strong id="consumo-${id}">R$ 0,00 (0,00 kWh)</strong>
+        </div>
+        <div class="flex justify-between">
+          <span>Desperdício vazio:</span>
+          <strong id="desperdicio-${id}" class="text-amber-700">R$ 0,00 (0 min vazio)</strong>
+        </div>
+      </div>
 
-    <div class="mt-3 px-3 py-2 bg-slate-50 rounded-lg text-xs text-slate-500">
+      <!-- Controle IR Rápido -->
+      <div class="mt-3 p-2.5 rounded-xl bg-blue-50/60 border border-blue-100 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <button onclick="enviarComandoIR('${escapeHtml(id)}', 'ligar')"
+            class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">
+            Ligar
+          </button>
+          <button onclick="enviarComandoIR('${escapeHtml(id)}', 'desligar')"
+            class="bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold px-2.5 py-1.5 rounded-lg">
+            Desligar
+          </button>
+        </div>
 
-      Faixa ideal de temperatura:
+        <div class="flex items-center gap-1">
+          <button onclick="alterarSetpointCartao('${escapeHtml(id)}', -1)"
+            class="bg-white border border-slate-200 rounded-md w-6 h-6 text-xs font-bold">−</button>
+          <span id="setpoint-${id}" class="text-xs font-bold text-slate-700 w-9 text-center">${setpointInicial}°C</span>
+          <button onclick="alterarSetpointCartao('${escapeHtml(id)}', 1)"
+            class="bg-white border border-slate-200 rounded-md w-6 h-6 text-xs font-bold">+</button>
+          <button onclick="enviarComandoIR('${escapeHtml(id)}', 'temp', Number(document.getElementById('setpoint-${id}').textContent.replace('°C','')))"
+            class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-2 py-1 rounded-lg ml-1">
+            Enviar
+          </button>
+          <button onclick="enviarComandoIR('${escapeHtml(id)}', 'gravar')"
+            title="Gravar pulso IR no ESP32"
+            class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold px-2 py-1 rounded-lg">
+            IR
+          </button>
+        </div>
+      </div>
 
-      <strong>${escapeHtml(tempMin)}°C</strong>
-      a
-      <strong>${escapeHtml(tempMax)}°C</strong>
+      <div class="mt-3 px-3 py-2 bg-slate-50 rounded-lg text-xs text-slate-500">
 
-    </div>
+        Faixa ideal de temperatura:
 
-    <div class="mt-2 px-3 py-2 bg-slate-50 rounded-lg flex justify-between text-xs text-slate-500">
-
-      <span>
-        Faixa ideal de umidade:
-
-        <strong>${escapeHtml(humMin)}%</strong>
+        <strong>${escapeHtml(tempMin)}°C</strong>
         a
-        <strong>${escapeHtml(humMax)}%</strong>
-      </span>
+        <strong>${escapeHtml(tempMax)}°C</strong>
 
-      <span>
-        Intervalo: <strong>${frequencia}s</strong>
-      </span>
+      </div>
+
+      <div class="mt-2 px-3 py-2 bg-slate-50 rounded-lg flex justify-between text-xs text-slate-500">
+
+        <span>
+          Faixa ideal de umidade:
+
+          <strong>${escapeHtml(humMin)}%</strong>
+          a
+          <strong>${escapeHtml(humMax)}%</strong>
+        </span>
+
+        <span>
+          Intervalo: <strong>${frequencia}s</strong>
+        </span>
+
+      </div>
 
     </div>
 
-    <div class="flex justify-between items-center mt-3 pt-3 border-t">
+    <div>
 
-      <span id="online-${id}" class="text-sm text-rose-600 font-bold">
-        ● Offline
-      </span>
+      <div class="flex justify-between items-center mt-3 pt-3 border-t">
 
-      <span id="seen-${id}" class="text-xs text-slate-500">
-        --
-      </span>
+        <span id="online-${id}" class="text-sm text-rose-600 font-bold">
+          ● Offline
+        </span>
+
+        <span id="seen-${id}" class="text-xs text-slate-500">
+          --
+        </span>
+
+      </div>
+
+      <a href="historico.html?id=${encodeURIComponent(id)}"
+        class="block text-center bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold rounded-xl py-2.5 mt-3">
+        Ver Histórico
+      </a>
 
     </div>
-
-    <a href="historico.html?id=${encodeURIComponent(id)}"
-      class="block text-center bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold rounded-xl py-2.5 mt-3">
-      Ver Histórico
-    </a>
 
   `;
 
@@ -832,12 +1290,20 @@ function criarCard(id, sensor) {
 
         elemento.textContent = numero.toFixed(1) + " °C";
 
+        const st = garantirEstadoTelemetria(id, sensor);
+        st.tempAtual = numero;
+        if (st.acLigado && st.tempAoLigar === null) {
+          st.tempAoLigar = numero;
+        }
+
         verificarAlertaCaixas(
           id,
           sensor,
           numero,
           null
         );
+
+        atualizarCartaoCondicaoEConsumo(id);
 
       }
 
@@ -859,6 +1325,12 @@ function criarCard(id, sensor) {
 
         elemento.textContent = numero.toFixed(1) + " %";
 
+        const st = garantirEstadoTelemetria(id, sensor);
+        st.umidadeAtual = numero;
+        if (st.acLigado && st.umidadeAoLigar === null) {
+          st.umidadeAoLigar = numero;
+        }
+
         verificarAlertaCaixas(
           id,
           sensor,
@@ -866,7 +1338,68 @@ function criarCard(id, sensor) {
           numero
         );
 
+        atualizarCartaoCondicaoEConsumo(id);
+
       }
+
+    }
+  );
+
+
+  /* PRESENÇA RADAR MMWAVE (OPCIONAL) */
+
+  ouvirRota(
+    sensor.rotaPresenca || `sensores/${id}/presenca`,
+    valor => {
+
+      const presente =
+        valor === true ||
+        valor === 1 ||
+        String(valor).toLowerCase() === "true" ||
+        String(valor).toLowerCase() === "ocupado" ||
+        String(valor).toLowerCase() === "on";
+
+      const st = garantirEstadoTelemetria(id, sensor);
+      st.presenca = presente;
+
+      const elPresenca = document.getElementById(`presenca-${id}`);
+      if (elPresenca) {
+        elPresenca.textContent = presente ? "Radar: Ocupada" : "Radar: Vazia";
+        elPresenca.className = presente
+          ? "text-xs font-bold text-emerald-700"
+          : "text-xs font-bold text-slate-500";
+      }
+
+      atualizarCartaoCondicaoEConsumo(id);
+
+    }
+  );
+
+
+  /* ESTADO DO A/C REPORTADO PELO ESP32 (CONTROLE FÍSICO IR / PAINEL) */
+
+  ouvirRota(
+    `sensores/${id}/ac_estado`,
+    valor => {
+
+      const ligado =
+        valor === true ||
+        valor === 1 ||
+        String(valor).toLowerCase() === "true" ||
+        String(valor).toLowerCase() === "on";
+
+      const st = garantirEstadoTelemetria(id, sensor);
+      if (ligado && !st.acLigado) {
+        st.minutosLigado = 1;
+        st.tempAoLigar = st.tempAtual;
+        st.umidadeAoLigar = st.umidadeAtual;
+        st.origemComando = "Controle / Sensor";
+      } else if (!ligado) {
+        st.minutosLigado = 0;
+      }
+      st.acLigado = ligado;
+
+      atualizarCartaoCondicaoEConsumo(id);
 
     }
   );
@@ -943,10 +1476,8 @@ function apagarHistoricoSensor(id) {
 
     });
 
-}
-
-
-/* =====================================================
+  }
+  /* =====================================================
    SISTEMA ONLINE/OFFLINE
 ===================================================== */
 
@@ -955,8 +1486,6 @@ function atualizarOnline(id, timestamp) {
   let ts = Number(timestamp);
 
   if (!Number.isFinite(ts) || ts <= 0) return;
-
-  // Aceita timestamp em milissegundos ou segundos
 
   if (ts > 100000000000) {
     ts = Math.floor(ts / 1000);
@@ -1166,6 +1695,18 @@ function abrirModal() {
 
   document.getElementById("id").disabled = false;
 
+  document.getElementById("potenciaWatts").value = 1100;
+
+  document.getElementById("tarifaKwh").value = 0.95;
+
+  document.getElementById("tempAlvo").value = 22.0;
+
+  document.getElementById("minutosAlertaQueda").value = 20;
+
+  document.getElementById("minutosDesligarVazio").value = 20;
+
+  document.getElementById("autoDesligarVazio").checked = true;
+
   document.getElementById("freqRegistro").value = 60;
 
   document.getElementById("intervaloAlerta").value = 15;
@@ -1175,7 +1716,7 @@ function abrirModal() {
   document.getElementById("offsetHum").value = 0;
 
 
-  ["rotaTemp", "rotaHum", "rotaLastSeen"].forEach(campo => {
+  ["rotaTemp", "rotaHum", "rotaLastSeen", "rotaPresenca"].forEach(campo => {
 
     document.getElementById(campo).value = "";
 
@@ -1250,6 +1791,16 @@ function editar(id) {
 
         emailAlerta: sensor.emailAlerta || "",
 
+        potenciaWatts: sensor.potenciaWatts ?? 1100,
+
+        tarifaKwh: sensor.tarifaKwh ?? 0.95,
+
+        tempAlvo: sensor.tempAlvo ?? 22.0,
+
+        minutosAlertaQueda: sensor.minutosAlertaQueda ?? 20,
+
+        minutosDesligarVazio: sensor.minutosDesligarVazio ?? 20,
+
         freqRegistro: sensor.freqRegistro ?? 60,
 
         intervaloAlerta: sensor.intervaloAlerta ?? 15,
@@ -1262,7 +1813,9 @@ function editar(id) {
 
         rotaHum: sensor.rotaHum || `sensores/${id}/hum`,
 
-        rotaLastSeen: sensor.rotaLastSeen || `sensores/${id}/last_seen`
+        rotaLastSeen: sensor.rotaLastSeen || `sensores/${id}/last_seen`,
+
+        rotaPresenca: sensor.rotaPresenca || `sensores/${id}/presenca`
 
       };
 
@@ -1272,6 +1825,9 @@ function editar(id) {
         document.getElementById(campo).value = valor;
 
       });
+
+      document.getElementById("autoDesligarVazio").checked =
+        sensor.autoDesligarVazio !== undefined ? Boolean(sensor.autoDesligarVazio) : true;
 
 
       document.getElementById("modal").classList.remove("hidden");
@@ -1380,6 +1936,19 @@ function salvar(event) {
     emailAlerta: normalizarEmails(emailsInformados),
 
 
+    potenciaWatts: campoNum("potenciaWatts") ?? 1100,
+
+    tarifaKwh: campoNum("tarifaKwh") ?? 0.95,
+
+    tempAlvo: campoNum("tempAlvo") ?? 22.0,
+
+    minutosAlertaQueda: Math.max(5, parseInt(document.getElementById("minutosAlertaQueda").value, 10) || 20),
+
+    minutosDesligarVazio: Math.max(5, parseInt(document.getElementById("minutosDesligarVazio").value, 10) || 20),
+
+    autoDesligarVazio: document.getElementById("autoDesligarVazio").checked,
+
+
     freqRegistro: Math.max(
 
       1,
@@ -1419,7 +1988,11 @@ function salvar(event) {
 
     rotaLastSeen: normalizarRota(
       document.getElementById("rotaLastSeen").value
-    )
+    ),
+
+    rotaPresenca: normalizarRota(
+      document.getElementById("rotaPresenca").value
+    ) || `sensores/${id}/presenca`
 
   };
 
@@ -1460,9 +2033,8 @@ function salvar(event) {
 
     });
 
-}
-
-
+  }
+  
 /* =====================================================
    EXCLUIR SENSOR DA CENTRAL
 ===================================================== */
